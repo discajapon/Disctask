@@ -19,9 +19,9 @@ Needs GTK3 + WebKit2GTK (`gir1.2-webkit2-4.1`).
 
 Data is stored in `~/.local/share/disctask`.
 
-The app forces WebKit's GPU renderer when OpenGL works, since WebKitGTK may otherwise paint on the CPU (about 9 fps with the glass effects). If you see rendering glitches, run `WEBKIT_FORCE_DMABUF_RENDERER=0 ./disctask.py`.
+WebKit picks its own renderer. `WEBKIT_FORCE_DMABUF_RENDERER=1 ./disctask.py` forces the GPU one, which is smoother with the glass effects but left the window blank on NVIDIA 580.196.07 (`Failed to create GBM buffer`).
 
-That renderer leaks one `sync_file` file descriptor per presented frame. At the usual 1024-fd limit the web process wedged at 100% CPU after a few minutes (the app "froze"), so `disctask.py` raises the limit, the page pauses its endless animations after 20 s without input (and whenever the window is unfocused), and a dead web process is reloaded.
+The forced renderer also leaks one `sync_file` file descriptor per presented frame. At the usual 1024-fd limit the web process wedged at 100% CPU after a few minutes (the app "froze"), so `disctask.py` raises the limit, the page pauses its endless animations after 20 s without input (and whenever the window is unfocused), and a dead web process is reloaded.
 
 ## Data, offline use and sync
 The app is offline-first: tasks and events live in the WebView's localStorage under `~/.local/share/disctask` (fonts and wallpaper are bundled) and everything works without internet. If stored data is ever unreadable it is kept as `disctask-corrupt` / `disctask-cal-corrupt` instead of being overwritten. "Exportar notas" saves a backup. The first run after updating also keeps a raw copy of the old data in `localStorage['disctask-premigrate']`.

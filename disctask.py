@@ -2,19 +2,11 @@
 import gi, json, os, resource
 gi.require_version('Gtk','3.0'); gi.require_version('WebKit2','4.1')
 from gi.repository import Gtk, WebKit2, GLib
-# WebKit's forced GPU renderer leaks one sync_file fd per presented frame (~15/s while
+# WebKit's GPU renderer (opt-in: WEBKIT_FORCE_DMABUF_RENDERER=1) leaks one sync_file fd per presented frame (~15/s while
 # animating); at the default 1024 limit the web process wedges at 100% CPU. Children inherit this.
 soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
 resource.setrlimit(resource.RLIMIT_NOFILE, (hard, hard))
 GLib.set_prgname('disctask')  # Wayland app id; must match disctask.desktop for the dock icon
-def gl_ok():  # forcing the GPU renderer aborts the app when GDK has no OpenGL, so probe first
-    t = Gtk.Window(); t.realize()
-    try: t.get_window().create_gl_context().realize(); return True
-    except Exception: return False
-    finally: t.destroy()
-# WebKitGTK falls back to CPU painting on some GPUs (NVIDIA here: ~12 fps with the glass
-# effects); force the GPU renderer. WEBKIT_FORCE_DMABUF_RENDERER=0 ./disctask.py to opt out.
-if gl_ok(): os.environ.setdefault('WEBKIT_FORCE_DMABUF_RENDERER', '1')
 d = os.environ.get('DISCTASK_DATA') or os.path.expanduser('~/.local/share/disctask')  # override for tests
 ctx = WebKit2.WebContext.new_with_website_data_manager(
     WebKit2.WebsiteDataManager(base_data_directory=d, base_cache_directory=d))

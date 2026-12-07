@@ -8,7 +8,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.environ['DISCTASK_DATA'] = tempfile.mkdtemp(prefix='disctask-test-')
 import gi
 gi.require_version('Gtk', '3.0'); gi.require_version('WebKit2', '4.1')
-from gi.repository import Gtk, WebKit2, GLib
+from gi.repository import Gtk, Gdk, WebKit2, GLib
 import runpy, resource
 # a desktop launcher starts apps with a 1024 soft fd limit; mimic it (the app must raise it itself)
 resource.setrlimit(resource.RLIMIT_NOFILE, (1024, resource.getrlimit(resource.RLIMIT_NOFILE)[1]))
@@ -76,7 +76,11 @@ def inbox_phase():  # what mcp_server.py leaves behind: the app must drain it an
         check('queued edits are applied to tasks and events', [(t['text'], t['done']) for t in o['tasks']] == [('Estudiar', True), ('Nueva', False)] and o['mcp'] == 1, o)
         check('applied edits are saved and the inbox is emptied', o['stored'] and not os.path.exists(os.environ['DISCTASK_DATA'] + '/inbox.jsonl'))
     at(2200, lambda: js(INBOX, got))
+def painted():  # what is on screen, not the DOM: a broken renderer leaves a flat window while every script still works
+    g = wv.get_toplevel().get_window()
+    return len(set(Gdk.pixbuf_get_from_window(g, 0, 0, g.get_width(), g.get_height()).get_pixels()[::997]))
 def phase2():
+    n = painted(); check('the window actually paints', n > 10, n)
     def got(r):
         o = json.loads(r)
         check('corrupt task data survives as a copy', o['corrupt'] == '{broken', o['corrupt'])
@@ -94,7 +98,7 @@ samples = []
 def finish():
     last = samples[-3:]  # once idle the count must hold still (a stray burst earlier in the window is tolerated)
     check('no fence fds leak while idle', max(last) - min(last) <= 5, samples)
-    if checks[0] < 14: fails.append('only %d checks ran' % checks[0])
+    if checks[0] < 15: fails.append('only %d checks ran' % checks[0])
     print('FAILED: ' + ', '.join(fails) if fails else 'ALL PASSED'); Gtk.main_quit()
 
 orig, state = WebKit2.WebView.load_uri, [0]
