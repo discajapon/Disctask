@@ -183,7 +183,7 @@ function render(){
  $('n').disabled=$('ny').disabled=day>='2040-12-31'||undefined;
  const a=db[day]||[];
  $('l').innerHTML='';
- a.forEach((k,i)=>{const li=document.createElement('li');li.className=k.done?'done':'';
+ a.map((k,i)=>[k,i]).sort((x,y)=>!!x[0].done-!!y[0].done).forEach(([k,i])=>{const li=document.createElement('li');li.className=k.done?'done':'';
   li.innerHTML='<input type=checkbox id=c'+i+'><label for=c'+i+'></label><button class=x>✕</button>';
   li.querySelector('label').textContent=k.text;
   if(k.note){const n=document.createElement('small');n.className='note';n.textContent=k.note;li.querySelector('label').append(n)}
