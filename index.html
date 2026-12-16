@@ -392,7 +392,7 @@ async function syncNow(){
   let ch=false;for(const x of r.tasks)ch|=applyRemote(x,'tasks',sent);for(const x of r.events)ch|=applyRemote(x,'events',sent);
   for(const id in sent){const m=S.meta[id];if(m&&m.h===sent[id]){if(m.del)delete S.meta[id];else{m.dirty=0;m.b=m.h}}}
   S.cursor=r.cursor;fails=0;state='ok';next=0;
-  put('disctask',db);put('disctask-cal',ev);saveS();if(ch)render()
+  put('disctask',db);put('disctask-cal',ev);saveS();if(ch){render();rollover()}
  }catch(e){fails++;next=Date.now()+Math.min(300000,5000*2**fails);if(state!='auth')state='offline'
   qt=setTimeout(syncNow,next-Date.now()+100)} // retry with exponential backoff, 5 s up to 5 min
  busy=false;status()}
@@ -412,8 +412,20 @@ function applyOps(l){ // edits queued by the MCP server (mcp_server.py), drained
   else if(o.op=='update_event'&&i>=0){const k=normEv({...ev[i],...o.fields});if(k)ev[i]=k}
   else if(o.op=='delete_event'&&i>=0)ev.splice(i,1)}
  save();saveEv();render()}
+// unticked tasks move on to today once their day is over. Only from ROLL_FROM: older leftovers stay where they are.
+// Deleted tasks are no longer in db, so they never come back.
+const ROLL_FROM='2026-12-16';
+function rollover(){if(drag||td)return;const today=iso(new Date());let moved=false;
+ for(const d of Object.keys(db).sort()){if(d<ROLL_FROM||d>=today)continue;
+  const left=db[d].filter(t=>!t.done);if(!left.length)continue;
+  db[d]=db[d].filter(t=>t.done);if(!db[d].length)delete db[d];
+  const a=db[today]??=[];let top=Math.max(0,...a.map(t=>t.p||0));
+  for(const t of left){t.p=++top;a.push(t)}
+  if(day==d)day=today;moved=true}
+ if(moved){save();render()}}
+setInterval(rollover,60000);addEventListener('focus',rollover);
 render();
-reconcile();status();syncNow();
+reconcile();rollover();status();syncNow();
 $('sc').scrollTop=7*H;
 const calOpen=o=>{$('w').classList.toggle('cal',o);$('cb').classList.toggle('on',o);localStorage['disctask-calopen']=o?1:'';
  window.webkit?.messageHandlers?.win?.postMessage(o?'wide':'narrow')};
